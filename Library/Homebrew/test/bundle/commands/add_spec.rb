@@ -6,13 +6,14 @@ require "cask/cask_loader"
 
 RSpec.describe Homebrew::Bundle::Commands::Add do
   subject(:add) do
-    described_class.run(*args, type:, global:, file:)
+    described_class.run(*args, type:, global:, file:, describe:)
   end
 
   before { FileUtils.touch file }
   after { FileUtils.rm_f file }
 
   let(:global) { false }
+  let(:describe) { false }
 
   context "when called with a valid formula" do
     let(:args) { ["hello"] }
@@ -26,6 +27,22 @@ RSpec.describe Homebrew::Bundle::Commands::Add do
     it "adds entries to the given Brewfile" do
       expect { add }.not_to raise_error
       expect(File.read(file)).to include("#{type} \"#{args.first}\"")
+    end
+
+    context "with describe: true and a formula description" do
+      let(:describe) { true }
+
+      before do
+        stub_formula_loader formula("hello") {
+          url "hello-1.0"
+          desc "A greeting formula"
+        }
+      end
+
+      it "adds a description comment before the entry" do
+        expect { add }.not_to raise_error
+        expect(File.read(file)).to include("# A greeting formula\n#{type} \"#{args.first}\"")
+      end
     end
   end
 
@@ -45,6 +62,24 @@ RSpec.describe Homebrew::Bundle::Commands::Add do
     it "adds entries to the given Brewfile" do
       expect { add }.not_to raise_error
       expect(File.read(file)).to include("#{type} \"#{args.first}\"")
+    end
+
+    context "with describe: true and a cask description" do
+      let(:describe) { true }
+
+      before do
+        stub_cask_loader Cask::CaskLoader::FromContentLoader.new(+<<~RUBY).load(config: nil)
+          cask "alacritty" do
+            version "1.0"
+            desc "A GPU-accelerated terminal emulator"
+          end
+        RUBY
+      end
+
+      it "adds a description comment before the entry" do
+        expect { add }.not_to raise_error
+        expect(File.read(file)).to include("# A GPU-accelerated terminal emulator\n#{type} \"#{args.first}\"")
+      end
     end
   end
 end
